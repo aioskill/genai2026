@@ -230,7 +230,10 @@ __marimo__/
 *.jpg
 *.pdf
 cisco.db*
-cisco/
+/cisco/*
+!/cisco/download_datasheets.py
+!/cisco/requirements.txt
 /.claude/
 /.codex/
 /langchain/certification_question_generator.py
+cisco/datasheets/

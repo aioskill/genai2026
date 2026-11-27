@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-SERVER_URL="${SRE_SERVER_URL:-http://127.0.0.1:8000/sse}"
+SERVER_URL="${SRE_SERVER_URL:-http://127.0.0.1:8000/mcp}"
 
 if [[ -x "${PROJECT_ROOT}/.venv/bin/python" ]]; then
     PYTHON_BIN="${PROJECT_ROOT}/.venv/bin/python"

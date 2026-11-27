@@ -12,8 +12,7 @@ from typing import Any
 
 import click
 from dotenv import load_dotenv
-from mcp import ClientSession
-from mcp.client.sse import sse_client
+from fastmcp import Client
 from openai import OpenAI
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import FileHistory
@@ -99,12 +98,11 @@ class McpServerUnavailable(RuntimeError):
 
 
 class McpSessionManager:
-    """Owns the SSE connection to the MCP server and reconnects on demand."""
+    """Owns the MCP connection and reconnects on demand."""
 
     def __init__(self, server_url: str) -> None:
-        self.server_url = server_url
+        self._client = Client(server_url)
         self._stack: AsyncExitStack | None = None
-        self.session: ClientSession | None = None
         self.tools: list[Any] = []
         self.connected = False
 
@@ -112,16 +110,8 @@ class McpSessionManager:
         await self.close()
         stack = AsyncExitStack()
         try:
-            read_stream, write_stream = await stack.enter_async_context(
-                sse_client(self.server_url)
-            )
-            session = await stack.enter_async_context(
-                ClientSession(read_stream, write_stream)
-            )
-            await session.initialize()
-            page = await session.list_tools()
-            self.session = session
-            self.tools = list(page.tools)
+            await stack.enter_async_context(self._client)
+            self.tools = await self._client.list_tools()
             self._stack = stack
             self.connected = True
             return True
@@ -132,16 +122,14 @@ class McpSessionManager:
         except Exception as exc:
             log.warning("MCP server connect failed: %s", exc)
             await stack.aclose()
-            self.session = None
             self.connected = False
             return False
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
-        session = self.session
-        if session is None:
+        if not self.connected:
             raise McpServerUnavailable()
         try:
-            return await session.call_tool(name, arguments)
+            return await self._client.call_tool_mcp(name, arguments)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -152,7 +140,6 @@ class McpSessionManager:
         if self._stack is not None:
             await self._stack.aclose()
         self._stack = None
-        self.session = None
         self.connected = False
 
 
@@ -438,7 +425,11 @@ class InteractiveMcpClient:
                 except Exception as exc:
                     log.exception(
                         "Tool call failed",
-                        extra={"tool_name": call.name, "call_id": call.call_id, "error_code": "TOOL_CALL_FAILED"},
+                        extra={
+                            "tool_name": call.name,
+                            "call_id": call.call_id,
+                            "error_code": "TOOL_CALL_FAILED",
+                        },
                     )
                     raise McpServerUnavailable(
                         f"MCP tool call failed for {call.name}: {format_exception(exc)}"
@@ -544,6 +535,10 @@ async def interactive(
             continue
         command = user_text.lower()
         if command in {"/exit", "/quit", "exit", "quit"}:
+            if reconnect_task is not None:
+                reconnect_task.cancel()
+                await asyncio.gather(reconnect_task, return_exceptions=True)
+            await manager.close()
             log.info("CLI exited")
             return
         if command == "/tools":
@@ -561,10 +556,12 @@ async def interactive(
             continue
 
         if not manager.connected:
-            log.warning("User request while server unavailable", extra={"error_code": "MCP_UNAVAILABLE"})
+            log.warning(
+                "User request while server unavailable", extra={"error_code": "MCP_UNAVAILABLE"}
+            )
             console.print(
                 "[bold red]Assistant >>>[/bold red] The MCP server is not reachable. "
-                f"Start it with [cyan]./start_server.sh[/cyan] and ask again. "
+                "Start it with [cyan]./start_server.sh[/cyan] and ask again. "
                 "Reconnecting in the background..."
             )
             start_reconnect()
@@ -580,19 +577,23 @@ async def interactive(
             log.error("MCP server unavailable", extra={"error_code": "MCP_UNAVAILABLE"})
             console.print(
                 "[bold red]Assistant >>>[/bold red] The connection to the MCP server was lost. "
-                f"Start it with [cyan]./start_server.sh[/cyan] and ask again. "
+                "Start it with [cyan]./start_server.sh[/cyan] and ask again. "
                 "Reconnecting in the background..."
             )
             start_reconnect()
             continue
         except ExceptionGroup as exc:
-            log.error("Request failed: %s", format_exception(exc), extra={"error_code": "REQUEST_FAILED"})
+            log.error(
+                "Request failed: %s", format_exception(exc), extra={"error_code": "REQUEST_FAILED"}
+            )
             console.print(
                 f"[bold red]Assistant >>>[/bold red] {format_exception(exc)}"
             )
             continue
         except Exception as exc:
-            log.error("Request failed: %s", format_exception(exc), extra={"error_code": "REQUEST_FAILED"})
+            log.error(
+                "Request failed: %s", format_exception(exc), extra={"error_code": "REQUEST_FAILED"}
+            )
             console.print(
                 f"[bold red]Assistant >>>[/bold red] {format_exception(exc)}"
             )
@@ -608,9 +609,9 @@ async def interactive(
 )
 @click.option(
     "--server-url",
-    default="http://127.0.0.1:8000/sse",
+    default="http://127.0.0.1:8000/mcp",
     show_default=True,
-    help="SSE endpoint of the running MCP server.",
+    help="Streamable HTTP endpoint of the running MCP server.",
 )
 def main(config: str, model: str, system_prompt: str, server_url: str) -> None:
     """Interact with the Linux SRE MCP server through an OpenAI model."""
@@ -628,7 +629,9 @@ def main(config: str, model: str, system_prompt: str, server_url: str) -> None:
         log.info("CLI interrupted")
         console.print("\n[yellow]Exiting. Goodbye.[/yellow]")
     except FileNotFoundError as exc:
-        log.exception("Configuration or executable not found", extra={"error_code": "FILE_NOT_FOUND"})
+        log.exception(
+            "Configuration or executable not found", extra={"error_code": "FILE_NOT_FOUND"}
+        )
         raise click.ClickException(
             f"Configuration or executable not found: {exc}"
         ) from exc

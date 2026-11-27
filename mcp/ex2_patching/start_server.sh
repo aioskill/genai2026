@@ -3,9 +3,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-exec python3 -m server.main \
-    --config "${SCRIPT_DIR}/server/config.yaml" \
-    --log-level INFO \
-    --host 127.0.0.1 \
-    --port 8000 \
-    "$@"
+if [[ -x "${SCRIPT_DIR}/.venv/bin/python" ]]; then
+    PYTHON_BIN="${SCRIPT_DIR}/.venv/bin/python"
+else
+    PYTHON_BIN="${PYTHON_BIN:-python3}"
+fi
+
+cd "${SCRIPT_DIR}"
+exec "${PYTHON_BIN}" -m server.main "$@"

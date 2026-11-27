@@ -1,5 +1,7 @@
 from __future__ import annotations
-import argparse, logging
+
+import argparse
+
 from .logging_config import configure_logging
 from .safe_mcp import SafeFastMCP
 from .config import load_settings
@@ -51,7 +53,7 @@ def main():
     server = create_server(args.config)
     host = args.host or settings.gateway.get("host", "127.0.0.1")
     port = args.port or int(settings.gateway.get("port", 8000))
-    server.run(transport="sse", host=host, port=port)
+    server.run(transport="streamable-http", host=host, port=port, path="/mcp")
 
 
 if __name__ == "__main__":

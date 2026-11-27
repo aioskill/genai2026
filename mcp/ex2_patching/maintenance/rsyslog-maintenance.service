@@ -1,0 +1,8 @@
+[Unit]
+Description=Check one rsyslog service with Claude Code
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/rsyslog-maintenance/runner.env
+ExecStart=/bin/bash %h/.local/bin/rsyslog-maintenance
+TimeoutStartSec=200

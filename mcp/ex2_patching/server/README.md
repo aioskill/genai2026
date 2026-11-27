@@ -1,12 +1,23 @@
 # Linux SRE MCP Gateway
 
-Install dependencies with `python -m pip install -r requirements.txt`, copy and edit `server/config.yaml`, then run:
+From `mcp/ex2_patching`, install dependencies with `python -m pip install -r requirements.txt`,
+review `server/config.yaml`, and start the gateway:
 
 ```bash
-python -m server.main --config server/config.yaml
+./start_server.sh
 ```
 
-The default configuration has disabled example nodes. Replace them with real inventory entries, set `enabled: true`, configure the SSH user and pinned `known_hosts_path`, and review the allowed/denied paths before connecting production hosts.
+The default Streamable HTTP endpoint is `http://127.0.0.1:8000/mcp`.
+
+Review the checked-in staging inventory, SSH user, pinned `known_hosts_path`, and path restrictions
+before connecting to managed hosts.
+
+## Playbooks
+
+`execute_playbook` runs `ansible-playbook` on the gateway machine against the selected servers.
+A playbook must be in `playbooks/` and listed in `approved_playbooks`. `extra_vars` is rejected,
+and `sudo` is used only if the playbook itself declares `become`. Review a playbook before
+approving it. Optional gateway settings: `ansible_playbook_path` and `playbook_timeout_seconds`.
 
 ## Error handling
 

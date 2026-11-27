@@ -17,6 +17,8 @@ def normalize_unit(service: str) -> str:
 
 def service_call(settings, sid, tags, service, action, privileged=False):
     unit = normalize_unit(service)
+    # systemctl status uses exit code 3 for an inactive or failed unit.
+    accepted_exit_codes = (0, 3) if action == "status" else (0,)
     return read_only(
         settings,
         sid,
@@ -27,6 +29,7 @@ def service_call(settings, sid, tags, service, action, privileged=False):
                 n,
                 ["/usr/bin/systemctl", action, unit],
                 privileged=privileged,
+                accepted_exit_codes=accepted_exit_codes,
             )
         },
     )

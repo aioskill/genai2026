@@ -27,7 +27,8 @@ first = client.responses.create(
         "Suggest a short, friendly project name for a beginner tutorial about the "
         "OpenAI Responses API."
     ),
-    temperature = 1.2
+    temperature = 1.2,
+    top_p=0.95
 )
 print("Round 1:", first.output_text)
 

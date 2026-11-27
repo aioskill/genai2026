@@ -108,6 +108,7 @@ def run_ssh(
     *,
     timeout: int | None = None,
     privileged: bool = False,
+    accepted_exit_codes: tuple[int, ...] = (0,),
 ) -> dict[str, Any]:
     if not argv or any("\x00" in part for part in argv):
         raise GatewayError("INVALID_COMMAND", "Empty command or NUL byte")
@@ -162,7 +163,7 @@ def run_ssh(
         ) from exc
     except OSError as exc:
         raise GatewayError("SSH_EXECUTION_FAILED", str(exc)) from exc
-    if completed.returncode:
+    if completed.returncode not in accepted_exit_codes:
         stderr = completed.stderr[-4096:].strip()
         known_hosts = settings.ssh.get("known_hosts_path")
         known_hosts_path = str(Path(known_hosts).expanduser()) if known_hosts else None

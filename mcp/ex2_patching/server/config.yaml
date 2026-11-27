@@ -9,7 +9,7 @@ gateway:
   log_path: "./var/mcp-gateway.log"
   audit_log_path: "./var/audit.log"
   scheduler_db_path: "./var/scheduler.db"
-  ssh_user: "ubuntu"
+  ssh_user: "alice"
   ssh_connect_timeout_seconds: 10
   ssh_command_timeout_seconds: 120
   max_concurrency: 50
@@ -53,6 +53,10 @@ fleet_inventory:
       port: 22
       tags: ["env:staging"]
       enabled: true
+
+# Playbooks in playbooks/ that execute_playbook may run from the gateway.
+approved_playbooks:
+  - "dse_health.yml"
 
 maintenance_windows: []
 deferral_policies:

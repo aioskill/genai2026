@@ -1,0 +1,58 @@
+---
+# Read-only DSE health check. Run it with the gateway's execute_playbook tool
+# (dry_run=false), or directly from the control machine:
+#   ansible-playbook -i sa01,sa02,sa03, -u <ssh_user> playbooks/dse_health.yml
+- name: Check DSE cluster health (read-only)
+  hosts: all
+  gather_facts: false
+  become: false
+  vars:
+    expected_nodes: 3
+
+  tasks:
+    - name: Collect health data
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+      loop:
+        - {name: service, argv: [systemctl, is-active, dse.service]}
+        - {name: ring, argv: [/app/dse/dse-6.8.48/bin/nodetool, status]}
+        - {name: cluster, argv: [/app/dse/dse-6.8.48/bin/nodetool, describecluster]}
+        - {name: thread_pools, argv: [/app/dse/dse-6.8.48/bin/nodetool, tpstats]}
+        - {name: disk, argv: [df, -h, /]}
+        - {name: memory, argv: [free, -h]}
+        - {name: swap, argv: [swapon, --show]}
+      loop_control:
+        label: "{{ item.name }}"
+      register: checks
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Index results by check name
+      ansible.builtin.set_fact:
+        health: >-
+          {{ dict(checks.results | map(attribute='item.name')
+                  | zip(checks.results)) }}
+
+    - name: Show collected output
+      ansible.builtin.debug:
+        msg: "{{ item.stdout_lines + item.stderr_lines }}"
+      loop: "{{ checks.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    - name: Verify service, ring state and schema agreement
+      ansible.builtin.assert:
+        that:
+          - health.service.stdout == 'active'
+          - health.ring.rc == 0
+          - >-
+            health.ring.stdout_lines | select('match', '^UN ')
+            | list | length == expected_nodes
+          - health.cluster.rc == 0
+          - "'UNREACHABLE' not in health.cluster.stdout"
+          - >-
+            health.cluster.stdout
+            | regex_findall('[0-9a-f-]{36}: \\[') | length == 1
+        success_msg: DSE is healthy as seen from this node.
+        fail_msg: DSE health check failed; see the output above.

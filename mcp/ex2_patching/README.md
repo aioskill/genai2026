@@ -2,6 +2,9 @@
 
 A typed Model Context Protocol (MCP) gateway for inspecting and safely managing Linux servers over restricted SSH. The server exposes separate tool modules for fleet health, file inspection, configuration editing, systemd, users, security, and automation.
 
+See the [Claude Code CLI tutorial](../MCP_README_CLAUDE.md) to connect this gateway
+and run a read-only inventory query.
+
 ## Prerequisites
 
 - Python 3.12 or newer
@@ -10,13 +13,15 @@ A typed Model Context Protocol (MCP) gateway for inspecting and safely managing 
 - An SSH account on each node, preferably a restricted account such as `mcp-agent`
 - Pinned SSH host keys in a `known_hosts` file
 
-The default configuration targets documentation-only example addresses and keeps those nodes disabled.
+The checked-in inventory includes three staging entries, `sa01`, `sa02`, and `sa03`.
+Review the inventory before running tools that connect to managed hosts.
 
 ## Install
 
 From the repository root:
 
 ```bash
+cd mcp/ex2_patching
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -59,18 +64,21 @@ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes mcp-agent@10.10.10.21 /usr/bin
 
 ## Start the server
 
-The server exposes MCP over SSE and binds to `127.0.0.1:8000` from `server/config.yaml`:
+The server exposes MCP over Streamable HTTP at `http://127.0.0.1:8000/mcp` by default.
+From `mcp/ex2_patching`, run:
 
 ```bash
-python -m server.main --config server/config.yaml
+./start_server.sh
 ```
 
 The server uses `gateway.host` and `gateway.port` from `server/config.yaml` (default `127.0.0.1:8000`). Override them at launch with `--host` and `--port` when needed.
+If you previously registered the gateway at `/sse`, update that client to use
+Streamable HTTP at `/mcp`.
 
 The configuration path can also be supplied through `SRE_CONFIG`:
 
 ```bash
-SRE_CONFIG=/etc/mcp-gateway/config.yaml python -m server.main
+SRE_CONFIG=/etc/mcp-gateway/config.yaml ./start_server.sh
 ```
 
 ## Tool modules
@@ -91,7 +99,6 @@ The implementation registers 34 typed MCP tools. Tools that target nodes require
 
 ## Safety behavior
 
-- Example nodes are disabled by default.
 - File operations are restricted to configured allowed roots.
 - Sensitive paths and filename patterns are denied (always enforced).
 - The allowed-roots boundary can be bypassed with `gateway.enforce_path_sandbox: false` (currently disabled; full HITL approval is a Phase 2 goal).
@@ -132,7 +139,10 @@ PY
 
 ## Interactive MCP terminal client
 
-The repository includes [client/mcp_cli.py](client/mcp_cli.py), an interactive terminal client modeled on the conversation example. It connects to the MCP server over SSE (default `http://127.0.0.1:8000/sse`), discovers the available tools, sends user requests to an OpenAI model, executes requested MCP tools, and returns the tool results to the model for a final answer.
+The repository includes [client/mcp_cli.py](client/mcp_cli.py), an interactive terminal client.
+It connects over Streamable HTTP at `http://127.0.0.1:8000/mcp` by default.
+It discovers tools and makes model-requested tool calls. Set `SRE_SERVER_URL` or pass
+`--server-url` if you started the gateway on a different port.
 
 Set the model credentials and start the client:
 
@@ -148,7 +158,7 @@ Useful commands inside the client:
 - `/help systemd` prints help for one tool category; aliases such as `/help services` are supported.
 - `/tools` lists all discovered MCP tools.
 - `/reset` starts a new model context while keeping the MCP connection.
-- `/exit` or `/quit` closes the client and server subprocess.
+- `/exit` or `/quit` closes the client. Stop the gateway in its terminal with Ctrl+C.
 
 Options can be passed directly or through the launcher:
 

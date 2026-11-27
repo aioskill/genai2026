@@ -15,7 +15,7 @@
 The **Linux SRE MCP Gateway** acts as an audited, authenticated proxy enabling Large Language Models (LLMs) and AI Agents to safely inspect, manage, and automate enterprise Linux infrastructure.
 
 ```
-┌──────────────────┐            MCP Protocol (Stdio / SSE)            ┌──────────────────────────┐
+┌──────────────────┐        MCP Protocol (Streamable HTTP)            ┌──────────────────────────┐
 │   MCP Host App   │ <===============================================> │   MCP Gateway Proxy      │
 │ (LLM Controller) │                                                   │  (Python + FastMCP)      │
 └──────────────────┘                                                   └────────────┬─────────────┘

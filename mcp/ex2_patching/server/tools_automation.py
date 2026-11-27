@@ -1,5 +1,5 @@
-import json
 from .core import *
+from .playbook_runner import resolve_playbook, run_playbook
 
 
 def register(mcp, settings):
@@ -109,25 +109,22 @@ def register(mcp, settings):
         extra_vars: dict | None = None,
         dry_run: bool = True,
     ) -> dict:
-        """Execute an approved playbook via ansible-playbook."""
-        if not playbook_name:
-            raise GatewayError("INVALID_PLAYBOOK", "playbook_name is required")
-        approved = settings.raw.get("approved_playbooks", [])
-        if playbook_name not in approved:
-            raise GatewayError(
-                "PLAYBOOK_NOT_APPROVED",
-                f"Playbook is not approved: {playbook_name}",
-            )
-        argv = ["/usr/bin/ansible-playbook", playbook_name]
+        """Run an approved playbook from the gateway; extra_vars rejected."""
+        playbook = resolve_playbook(settings, playbook_name)
         if extra_vars:
-            argv += ["-e", json.dumps(extra_vars)]
-        return preview_automation(
-            server_id,
-            tags,
-            dry_run,
-            {
-                "playbook_name": playbook_name,
-                "extra_vars_keys": sorted((extra_vars or {}).keys()),
-            },
-            argv,
+            raise GatewayError(
+                "EXTRA_VARS_NOT_ALLOWED",
+                "extra_vars can override playbook variables and is disabled",
+            )
+        if not dry_run:
+            return run_playbook(settings, playbook, server_id, tags)
+        selector, nodes = select_nodes(settings, server_id, tags)
+        node_ids = [node.id for node in nodes]
+        return envelope(
+            "dry_run_preview",
+            selector,
+            server_id=server_id,
+            matching_nodes=node_ids if selector == "multi_tag" else None,
+            dry_run=True,
+            data={"playbook_name": playbook_name},
         )
