@@ -1,2 +1,5 @@
 beautifulsoup4>=4.12,<5
 requests>=2.32,<3
+chromadb==1.5.9
+pymupdf>=1.27,<2
+sentence-transformers>=6.2,<7

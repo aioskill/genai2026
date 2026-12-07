@@ -89,7 +89,7 @@ agent_executor = create_agent(
 
 # Invoke Agent
 events = agent_executor.invoke({"messages": [
-    ("user", "What is 14.5 multiplied by 22?"),
+    ("user", "What is 15 multiplied by 20?"),
     ("user", "Add 100 to the previous response"),
     ("user", "Divide the response by 10")
 ]})
