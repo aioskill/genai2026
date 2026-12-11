@@ -8,7 +8,7 @@ Install:
     pip install "langchain>=1,<2" langchain-chroma
 
 Example:
-    python index_logs.py --log-dir ./logs --db-dir ./chroma_db
+    python rags/ex02_log_rag/index_logs.py --log-dir ./data/logs --db-dir /tmp/chroma_db
 """
 
 from __future__ import annotations
