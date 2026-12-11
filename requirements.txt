@@ -74,3 +74,4 @@ tiktoken
 # tesseact
 pytesseract==0.3.13
 PILLOW==13.0.0
+pymupdf
