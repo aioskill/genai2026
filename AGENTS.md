@@ -4,7 +4,7 @@ Code instructions
 - if code use complex nested dictionary/list, prefer to use pydantic classes for clarity. 
 - avoid nested function calls, giving preferences to code debugging
 - avoid long functions. try to keep the functions withing 100 LOC. Break long functions into modular smaller functions.
-
+ 
 
 Instructions for Jupyter Notebooks:
 - This notebook is for tutorial for new learners. 
@@ -13,4 +13,5 @@ Instructions for Jupyter Notebooks:
 - Do not hide details under nested functions when a concept is explained through an example, it defeats the whole purpose of learning.
 - Use function when the concept has been already explained in the notebook. 
 - Do not treat is the notebooks in this repostory as production grade data pipeline notebooks. Intention here is learning.
-- If you use jargon, literal arguments which has a special purpose add a commentary with explanation. 
+- If you use jargon, literal arguments which has a special purpose add a commentary with explanation.
+- Write documents using ASD-STE100 writing rules 
